@@ -1,0 +1,95 @@
+spring:
+  application:
+    name: fulfillment
+  threads:
+    virtual:
+      enabled: true
+  lifecycle:
+    # graceful shutdown: stop taking new work, let in-flight requests/jobs finish
+    timeout-per-shutdown-phase: ${SHUTDOWN_TIMEOUT:30s}
+
+  datasource:
+    # runtime user: DML only (see docker/postgres/init-roles.sh)
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:fulfillment}
+    username: ${DB_APP_USER:fulfillment_app}
+    password: ${DB_APP_PASSWORD:}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:20}
+      connection-timeout: 5000
+  flyway:
+    # migrations run as the schema owner, not as the runtime user
+    user: ${DB_OWNER_USER:fulfillment_owner}
+    password: ${DB_OWNER_PASSWORD:}
+    enabled: ${FLYWAY_ENABLED:true}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+          batch_size: 50
+        order_inserts: true
+        order_updates: true
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 2s
+
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:fulfillment}
+    password: ${RABBITMQ_PASSWORD:}
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    listener:
+      simple:
+        acknowledge-mode: manual
+        prefetch: ${WORKER_PREFETCH:10}
+        concurrency: ${WORKER_CONCURRENCY:4}
+        max-concurrency: ${WORKER_MAX_CONCURRENCY:8}
+        auto-startup: false   # only the worker profile starts consumers
+
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+  error:
+    include-stacktrace: never
+    include-message: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: when_authorized
+      group:
+        liveness:
+          include: livenessState
+        readiness:
+          include: readinessState,db,redis,rabbit
+  metrics:
+    tags:
+      application: ${spring.application.name}
+      role: ${APP_ROLE:api}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+app:
+  role: ${APP_ROLE:api}

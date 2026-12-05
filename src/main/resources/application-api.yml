@@ -1,0 +1,3 @@
+# API role: HTTP API, webhook receivers, outbox relay and (leader-locked) schedulers.
+app:
+  role: api

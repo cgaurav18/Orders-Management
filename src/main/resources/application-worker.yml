@@ -1,0 +1,10 @@
+# Worker role: consumes jobs from RabbitMQ. Still exposes actuator on 8080
+# for health probes and Prometheus scraping, but serves no business API.
+spring:
+  rabbitmq:
+    listener:
+      simple:
+        auto-startup: true
+
+app:
+  role: worker
