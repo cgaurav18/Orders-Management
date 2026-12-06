@@ -22,6 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -179,7 +180,7 @@ public class OrderIngestionService {
     private OrderResponse toResponse(Order order) {
         var hist = history.findByOrderIdOrderByCreatedAt(order.getId()).stream()
                 .map(StatusHistoryResponse::from).toList();
-        return OrderResponse.from(order, hist);
+        return OrderResponse.from(order, List.of(), hist);
     }
 
     /** API clients always use the channel bound to their key; humans must name one. */

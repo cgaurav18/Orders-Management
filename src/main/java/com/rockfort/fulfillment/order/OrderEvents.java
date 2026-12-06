@@ -1,6 +1,7 @@
 package com.rockfort.fulfillment.order;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -28,5 +29,21 @@ public final class OrderEvents {
                             .map(i -> new Line(i.getProductId(), i.getSku(), i.getQuantity(), i.getUnitPrice()))
                             .toList());
         }
+    }
+
+    /** Stock is held; payment can be taken now. */
+    public record InventoryReservedV1(UUID orderId, BigDecimal totalAmount, String currency, Instant expiresAt,
+                                      List<Allocation> allocations) {
+
+        public record Allocation(UUID warehouseId, UUID productId, int quantity) {
+        }
+    }
+
+    /** Order reached FAILED (no stock, payment declined, ...). Triggers compensation. */
+    public record OrderFailedV1(UUID orderId, OrderStatus previousStatus, String reason) {
+    }
+
+    /** Order was cancelled (by a user, or because the reservation expired). Triggers compensation. */
+    public record OrderCancelledV1(UUID orderId, OrderStatus previousStatus, String reason) {
     }
 }

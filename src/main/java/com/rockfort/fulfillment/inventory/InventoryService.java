@@ -12,6 +12,7 @@ import com.rockfort.fulfillment.security.CurrentUser;
 import com.rockfort.fulfillment.security.Role;
 import com.rockfort.fulfillment.warehouse.Warehouse;
 import com.rockfort.fulfillment.warehouse.WarehouseService;
+import jakarta.persistence.EntityManager;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -32,13 +33,16 @@ public class InventoryService {
     private final InventoryMovementRepository movements;
     private final ProductRepository products;
     private final WarehouseService warehouseService;
+    private final EntityManager entityManager;
 
     public InventoryService(InventoryRepository inventory, InventoryMovementRepository movements,
-                            ProductRepository products, WarehouseService warehouseService) {
+                            ProductRepository products, WarehouseService warehouseService,
+                            EntityManager entityManager) {
         this.inventory = inventory;
         this.movements = movements;
         this.products = products;
         this.warehouseService = warehouseService;
+        this.entityManager = entityManager;
     }
 
     // ------------------------------------------------------------------ API operations
@@ -63,7 +67,8 @@ public class InventoryService {
                     + row.getAvailable() + ", delta=" + req.delta() + ")");
         }
         record(row, InventoryMovement.Type.ADJUSTMENT, req.delta(), 0, null, req.reason(), CurrentUser.get().name());
-        return inventory.findById(row.getId()).orElseThrow();
+        entityManager.refresh(row); // re-read the numbers the UPDATE statement just changed
+        return row;
     }
 
     @Transactional(readOnly = true)

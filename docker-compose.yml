@@ -17,6 +17,7 @@ x-app-env: &app-env
   SUPERADMIN_PASSWORD: ${SUPERADMIN_PASSWORD}
   WEBHOOK_SECRET_PAYMENT: ${WEBHOOK_SECRET_PAYMENT}
   WEBHOOK_SECRET_SHIPPING: ${WEBHOOK_SECRET_SHIPPING}
+  CHAOS_ENABLED: ${CHAOS_ENABLED:-false}
 
 x-app-depends: &app-depends
   postgres:
@@ -89,6 +90,7 @@ services:
       SPRING_PROFILES_ACTIVE: api
       APP_ROLE: api
     depends_on: *app-depends
+    restart: unless-stopped
     deploy:
       replicas: ${API_REPLICAS:-2}
     stop_grace_period: 40s
@@ -106,6 +108,7 @@ services:
       <<: *app-depends
       api:
         condition: service_healthy   # schema must be migrated first
+    restart: unless-stopped
     deploy:
       replicas: ${WORKER_REPLICAS:-2}
     stop_grace_period: 40s

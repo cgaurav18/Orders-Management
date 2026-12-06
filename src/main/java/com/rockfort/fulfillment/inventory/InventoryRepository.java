@@ -22,6 +22,11 @@ import java.util.UUID;
  * The CHECK (available >= 0) constraint is a second safety net.
  * <p>
  * Each method returns the number of updated rows: 1 = success, 0 = not enough stock.
+ * <p>
+ * NOTE: deliberately NO {@code clearAutomatically}. Clearing the persistence context after an
+ * UPDATE would detach every entity the caller holds (e.g. the Order a worker is about to move to
+ * INVENTORY_RESERVED), and changes to detached entities are silently never saved. Callers that
+ * need the fresh numbers refresh just that row ({@code EntityManager.refresh}).
  */
 public interface InventoryRepository extends JpaRepository<Inventory, UUID> {
 
@@ -42,7 +47,7 @@ public interface InventoryRepository extends JpaRepository<Inventory, UUID> {
                          @Param("productId") UUID productId);
 
     /** Manual adjustment (+ receive stock, - damage/loss). Fails if available would go negative. */
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Modifying(flushAutomatically = true)
     @Query(value = """
             UPDATE inventory
                SET available = available + :delta, version = version + 1, updated_at = now()
@@ -51,7 +56,7 @@ public interface InventoryRepository extends JpaRepository<Inventory, UUID> {
     int adjustAvailable(@Param("id") UUID id, @Param("delta") int delta);
 
     /** available -> reserved, only if enough is available. */
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Modifying(flushAutomatically = true)
     @Query(value = """
             UPDATE inventory
                SET available = available - :qty, reserved = reserved + :qty,
@@ -61,7 +66,7 @@ public interface InventoryRepository extends JpaRepository<Inventory, UUID> {
     int reserve(@Param("warehouseId") UUID warehouseId, @Param("productId") UUID productId, @Param("qty") int qty);
 
     /** reserved -> available (order cancelled / reservation expired). */
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Modifying(flushAutomatically = true)
     @Query(value = """
             UPDATE inventory
                SET available = available + :qty, reserved = reserved - :qty,
@@ -71,7 +76,7 @@ public interface InventoryRepository extends JpaRepository<Inventory, UUID> {
     int release(@Param("warehouseId") UUID warehouseId, @Param("productId") UUID productId, @Param("qty") int qty);
 
     /** reserved -> gone (goods physically left the warehouse). */
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Modifying(flushAutomatically = true)
     @Query(value = """
             UPDATE inventory
                SET reserved = reserved - :qty, version = version + 1, updated_at = now()

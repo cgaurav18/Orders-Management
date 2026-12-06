@@ -1,11 +1,9 @@
 package com.rockfort.fulfillment.order;
 
-import com.rockfort.fulfillment.common.ApiException;
 import com.rockfort.fulfillment.common.PageResponse;
 import com.rockfort.fulfillment.order.OrderDtos.CreateOrderRequest;
 import com.rockfort.fulfillment.order.OrderDtos.OrderResponse;
 import com.rockfort.fulfillment.order.OrderDtos.OrderSummary;
-import com.rockfort.fulfillment.order.OrderDtos.StatusHistoryResponse;
 import com.rockfort.fulfillment.security.AuthPrincipal;
 import com.rockfort.fulfillment.security.CurrentUser;
 import com.rockfort.fulfillment.security.Role;
@@ -37,14 +35,13 @@ import java.util.UUID;
 public class OrderController {
 
     private final OrderIngestionService ingestion;
+    private final OrderCommandService commands;
     private final OrderRepository orders;
-    private final OrderStatusHistoryRepository history;
 
-    public OrderController(OrderIngestionService ingestion, OrderRepository orders,
-                           OrderStatusHistoryRepository history) {
+    public OrderController(OrderIngestionService ingestion, OrderCommandService commands, OrderRepository orders) {
         this.ingestion = ingestion;
+        this.commands = commands;
         this.orders = orders;
-        this.history = history;
     }
 
     @Operation(summary = "Submit an order (idempotent)",
@@ -83,17 +80,19 @@ public class OrderController {
         return PageResponse.of(orders.search(orgId, status, channel, apiClientId, pageable), OrderSummary::from);
     }
 
-    @Operation(summary = "Order details with items and full status history")
+    @Operation(summary = "Order details with items, reservations (allocation result) and status history")
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('API_CLIENT','ORG_ADMIN','SUPER_ADMIN')")
-    @Transactional(readOnly = true)
     public OrderResponse get(@PathVariable UUID id) {
-        AuthPrincipal p = CurrentUser.get();
-        Order order = orders.findById(id)
-                .filter(o -> CurrentUser.canAccessOrg(o.getOrganizationId()))
-                .filter(o -> p.role() != Role.API_CLIENT || p.id().equals(o.getApiClientId()))
-                .orElseThrow(() -> ApiException.notFound("Order"));
-        var hist = history.findByOrderIdOrderByCreatedAt(id).stream().map(StatusHistoryResponse::from).toList();
-        return OrderResponse.from(order, hist);
+        return commands.get(id);
+    }
+
+    @Operation(summary = "Cancel an order",
+            description = "Allowed while PENDING, INVENTORY_RESERVED or PAYMENT_CONFIRMED. Reserved stock is "
+                    + "released asynchronously by the compensation worker.")
+    @PostMapping("/{id}/cancel")
+    @PreAuthorize("hasAnyRole('API_CLIENT','ORG_ADMIN','SUPER_ADMIN')")
+    public OrderResponse cancel(@PathVariable UUID id, @Valid @RequestBody OrderDtos.CancelRequest req) {
+        return commands.cancel(id, req.reason());
     }
 }

@@ -57,19 +57,27 @@ public final class OrderDtos {
         }
     }
 
+    /** Where the allocation engine placed the stock (several warehouses = split order). */
+    public record ReservationResponse(UUID warehouseId, String warehouseCode, String sku, int quantity,
+                                      Reservation.Status status, Instant expiresAt) {
+    }
+
+    public record CancelRequest(@NotBlank @Size(max = 300) String reason) {
+    }
+
     public record OrderResponse(UUID id, UUID organizationId, String channel, String externalOrderRef,
                                 OrderStatus status, String customerName, String customerEmail,
                                 String shippingAddress, String shippingRegion, BigDecimal totalAmount,
                                 String currency, UUID correlationId, String failureReason,
-                                List<OrderItemResponse> items, List<StatusHistoryResponse> history,
-                                Instant createdAt, Instant updatedAt) {
+                                List<OrderItemResponse> items, List<ReservationResponse> reservations,
+                                List<StatusHistoryResponse> history, Instant createdAt, Instant updatedAt) {
 
-        static OrderResponse from(Order o, List<StatusHistoryResponse> history) {
+        static OrderResponse from(Order o, List<ReservationResponse> reservations, List<StatusHistoryResponse> history) {
             return new OrderResponse(o.getId(), o.getOrganizationId(), o.getChannel(), o.getExternalOrderRef(),
                     o.getStatus(), o.getCustomerName(), o.getCustomerEmail(), o.getShippingAddress(),
                     o.getShippingRegion(), o.getTotalAmount(), o.getCurrency(), o.getCorrelationId(),
                     o.getFailureReason(), o.getItems().stream().map(OrderItemResponse::from).toList(),
-                    history, o.getCreatedAt(), o.getUpdatedAt());
+                    reservations, history, o.getCreatedAt(), o.getUpdatedAt());
         }
     }
 

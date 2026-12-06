@@ -3,6 +3,7 @@ package com.rockfort.fulfillment.common;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
@@ -49,6 +50,13 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         }
         log.error("Data constraint violation", ex);
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY, "Request violates a data constraint");
+    }
+
+    /** Two writers changed the same row (@Version mismatch) – the caller should reload and retry. */
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    ProblemDetail handleOptimisticLock(ObjectOptimisticLockingFailureException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+                "The resource was modified concurrently, please reload and retry");
     }
 
     @ExceptionHandler(Exception.class)
