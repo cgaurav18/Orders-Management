@@ -21,4 +21,6 @@ public final class EventTypes {
     public static final String ORDER_DELIVERED = "OrderDelivered";
     public static final String ORDER_CANCELLED = "OrderCancelled";
     public static final String ORDER_FAILED = "OrderFailed";
+    /** A payment succeeded for an order that was already cancelled/failed -> money must go back. */
+    public static final String PAYMENT_REFUND_REQUESTED = "PaymentRefundRequested";
 }

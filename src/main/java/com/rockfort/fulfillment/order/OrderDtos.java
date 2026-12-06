@@ -62,6 +62,18 @@ public final class OrderDtos {
                                       Reservation.Status status, Instant expiresAt) {
     }
 
+    public record PaymentView(UUID id, com.rockfort.fulfillment.payment.Payment.Status status, String provider,
+                              String providerPaymentId, BigDecimal amount, int attempts, String lastError) {
+        public static PaymentView from(com.rockfort.fulfillment.payment.Payment p) {
+            return new PaymentView(p.getId(), p.getStatus(), p.getProvider(), p.getProviderPaymentId(), p.getAmount(),
+                    p.getAttempts(), p.getLastError());
+        }
+    }
+
+    public record ShipmentView(UUID id, String warehouseCode, com.rockfort.fulfillment.shipping.Shipment.Status status,
+                               String provider, String providerShipmentId, String trackingNumber, String lastError) {
+    }
+
     public record CancelRequest(@NotBlank @Size(max = 300) String reason) {
     }
 
@@ -70,14 +82,16 @@ public final class OrderDtos {
                                 String shippingAddress, String shippingRegion, BigDecimal totalAmount,
                                 String currency, UUID correlationId, String failureReason,
                                 List<OrderItemResponse> items, List<ReservationResponse> reservations,
+                                PaymentView payment, List<ShipmentView> shipments,
                                 List<StatusHistoryResponse> history, Instant createdAt, Instant updatedAt) {
 
-        static OrderResponse from(Order o, List<ReservationResponse> reservations, List<StatusHistoryResponse> history) {
+        static OrderResponse from(Order o, List<ReservationResponse> reservations, PaymentView payment,
+                                  List<ShipmentView> shipments, List<StatusHistoryResponse> history) {
             return new OrderResponse(o.getId(), o.getOrganizationId(), o.getChannel(), o.getExternalOrderRef(),
                     o.getStatus(), o.getCustomerName(), o.getCustomerEmail(), o.getShippingAddress(),
                     o.getShippingRegion(), o.getTotalAmount(), o.getCurrency(), o.getCorrelationId(),
                     o.getFailureReason(), o.getItems().stream().map(OrderItemResponse::from).toList(),
-                    reservations, history, o.getCreatedAt(), o.getUpdatedAt());
+                    reservations, payment, shipments, history, o.getCreatedAt(), o.getUpdatedAt());
         }
     }
 

@@ -18,6 +18,7 @@ x-app-env: &app-env
   WEBHOOK_SECRET_PAYMENT: ${WEBHOOK_SECRET_PAYMENT}
   WEBHOOK_SECRET_SHIPPING: ${WEBHOOK_SECRET_SHIPPING}
   CHAOS_ENABLED: ${CHAOS_ENABLED:-false}
+  SIMULATOR_WEBHOOK_BASE_URL: http://lb   # simulated providers call our API through nginx
 
 x-app-depends: &app-depends
   postgres:
@@ -112,6 +113,20 @@ services:
     deploy:
       replicas: ${WORKER_REPLICAS:-2}
     stop_grace_period: 40s
+
+  # one-off demo data loader: docker compose run --rm seeder
+  seeder:
+    image: fulfillment-app:local
+    profiles: ["tools"]          # not started by "docker compose up"
+    environment:
+      <<: *app-env
+      SPRING_PROFILES_ACTIVE: seed
+      APP_ROLE: seed
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
 
   lb:
     image: nginx:1.27-alpine

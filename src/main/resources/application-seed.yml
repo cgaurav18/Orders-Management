@@ -1,0 +1,8 @@
+# One-off seeder run: docker compose run --rm seeder
+# No web server, no message consumers – it inserts the demo data and exits.
+spring:
+  main:
+    web-application-type: none
+
+app:
+  role: seed

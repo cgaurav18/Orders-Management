@@ -37,6 +37,8 @@ spring:
 
   data:
     redis:
+      repositories:
+        enabled: false   # Redis is used as cache/state store, not as a Spring Data repository store
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:}
@@ -105,7 +107,14 @@ app:
     job-timeout: ${WORKER_JOB_TIMEOUT:30s}           # a job's DB transaction is aborted after this
     shutdown-timeout: ${WORKER_SHUTDOWN_TIMEOUT:30s} # graceful shutdown: wait for in-flight jobs
   chaos:
-    enabled: ${CHAOS_ENABLED:false}                  # fault injection endpoint for demos
+    enabled: ${CHAOS_ENABLED:false}
+  webhooks:
+    payment-secret: ${WEBHOOK_SECRET_PAYMENT}     # HMAC secrets shared with the providers
+    shipping-secret: ${WEBHOOK_SECRET_SHIPPING}
+    tolerance: 5m                                 # max age of a signed webhook (replay protection)
+  simulator:
+    # where the simulated providers deliver their webhooks (our public URL, via the load balancer)
+    webhook-base-url: ${SIMULATOR_WEBHOOK_BASE_URL:http://localhost:8080}                  # fault injection endpoint for demos
   messaging:
     retry:
       max-attempts: ${RETRY_MAX_ATTEMPTS:4}      # 1 try + 3 retries

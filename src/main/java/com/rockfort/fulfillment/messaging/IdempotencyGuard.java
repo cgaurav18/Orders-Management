@@ -41,4 +41,19 @@ public class IdempotencyGuard {
                 .executeUpdate();
         return inserted == 1;
     }
+
+    /**
+     * Read-only check for jobs that call an external provider: they cannot insert the marker up
+     * front (a crash during the provider call would then skip the retry), so they check first and
+     * insert the marker together with the final result.
+     */
+    @Transactional(propagation = Propagation.SUPPORTS)
+    public boolean alreadyProcessed(String consumer, UUID messageId) {
+        Number n = (Number) em.createNativeQuery(
+                        "SELECT count(*) FROM processed_messages WHERE consumer = :c AND message_id = :m")
+                .setParameter("c", consumer)
+                .setParameter("m", messageId)
+                .getSingleResult();
+        return n.intValue() > 0;
+    }
 }

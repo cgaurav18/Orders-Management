@@ -5,6 +5,8 @@ import com.rockfort.fulfillment.order.OrderDtos.OrderResponse;
 import com.rockfort.fulfillment.order.OrderDtos.StatusHistoryResponse;
 import com.rockfort.fulfillment.outbox.EventTypes;
 import com.rockfort.fulfillment.outbox.OutboxService;
+import com.rockfort.fulfillment.payment.PaymentRepository;
+import com.rockfort.fulfillment.shipping.ShipmentRepository;
 import com.rockfort.fulfillment.security.AuthPrincipal;
 import com.rockfort.fulfillment.security.CurrentUser;
 import com.rockfort.fulfillment.security.Role;
@@ -24,14 +26,19 @@ public class OrderCommandService {
     private final ReservationRepository reservations;
     private final OrderLifecycle lifecycle;
     private final OutboxService outbox;
+    private final PaymentRepository payments;
+    private final ShipmentRepository shipments;
 
     public OrderCommandService(OrderRepository orders, OrderStatusHistoryRepository history,
-                               ReservationRepository reservations, OrderLifecycle lifecycle, OutboxService outbox) {
+                               ReservationRepository reservations, OrderLifecycle lifecycle, OutboxService outbox,
+                               PaymentRepository payments, ShipmentRepository shipments) {
         this.orders = orders;
         this.history = history;
         this.reservations = reservations;
         this.lifecycle = lifecycle;
         this.outbox = outbox;
+        this.payments = payments;
+        this.shipments = shipments;
     }
 
     @Transactional(readOnly = true)
@@ -67,6 +74,8 @@ public class OrderCommandService {
 
     private OrderResponse toResponse(Order order) {
         var hist = history.findByOrderIdOrderByCreatedAt(order.getId()).stream().map(StatusHistoryResponse::from).toList();
-        return OrderResponse.from(order, reservations.describe(order.getId()), hist);
+        var payment = payments.findByOrderId(order.getId()).map(OrderDtos.PaymentView::from).orElse(null);
+        return OrderResponse.from(order, reservations.describe(order.getId()), payment,
+                shipments.describe(order.getId()), hist);
     }
 }

@@ -1,14 +1,17 @@
 package com.rockfort.fulfillment.worker;
 
 import com.rabbitmq.client.Channel;
+import com.rockfort.fulfillment.integration.PaymentGateway;
 import com.rockfort.fulfillment.inventory.InventoryService;
 import com.rockfort.fulfillment.messaging.EventEnvelope;
-import com.rockfort.fulfillment.messaging.IdempotencyGuard;
 import com.rockfort.fulfillment.messaging.JobRunner;
 import com.rockfort.fulfillment.messaging.JobTransaction;
 import com.rockfort.fulfillment.messaging.MessagingTopology;
 import com.rockfort.fulfillment.order.Reservation;
 import com.rockfort.fulfillment.order.ReservationRepository;
+import com.rockfort.fulfillment.payment.Payment;
+import com.rockfort.fulfillment.payment.PaymentRepository;
+import com.rockfort.fulfillment.payment.PaymentService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
@@ -20,36 +23,42 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * COMPENSATING TRANSACTIONS. OrderCancelled / OrderFailed -> undo the side effects of the
+ * COMPENSATING TRANSACTIONS. OrderCancelled / OrderFailed / PaymentRefundRequested -> undo the
  * steps that already succeeded:
- * <ul>
- *   <li>release every still-RESERVED reservation back to available stock</li>
- *   <li>refund a confirmed payment (added with the payment integration, step 7)</li>
- * </ul>
- * Idempotent twice over: the processed_messages marker, and the compare-and-set on the
- * reservation status (RESERVED -> RELEASED succeeds only once per reservation).
+ * <ol>
+ *   <li>release every still-RESERVED reservation back to available stock (own short tx)</li>
+ *   <li>refund a CONFIRMED payment: provider call (outside tx), then CONFIRMED -> REFUNDED</li>
+ * </ol>
+ * No processed_messages marker is needed here: both steps are NATURALLY idempotent thanks to
+ * compare-and-set on status (RESERVED->RELEASED and CONFIRMED->REFUNDED succeed only once), and
+ * the provider refund is idempotent by our payment id. If the refund call fails, the job is
+ * retried – the release step then simply finds nothing left to release.
  */
 @Slf4j
 @Component
 @Profile("worker")
 public class CompensationWorker {
 
-    static final String CONSUMER = "compensation";
     private static final String ACTOR = "compensation-worker";
 
     private final JobRunner runner;
     private final JobTransaction tx;
-    private final IdempotencyGuard idempotency;
     private final ReservationRepository reservations;
     private final InventoryService inventory;
+    private final PaymentRepository payments;
+    private final PaymentService paymentService;
+    private final PaymentGateway gateway;
 
-    public CompensationWorker(JobRunner runner, JobTransaction tx, IdempotencyGuard idempotency,
-                              ReservationRepository reservations, InventoryService inventory) {
+    public CompensationWorker(JobRunner runner, JobTransaction tx, ReservationRepository reservations,
+                              InventoryService inventory, PaymentRepository payments, PaymentService paymentService,
+                              PaymentGateway gateway) {
         this.runner = runner;
         this.tx = tx;
-        this.idempotency = idempotency;
         this.reservations = reservations;
         this.inventory = inventory;
+        this.payments = payments;
+        this.paymentService = paymentService;
+        this.gateway = gateway;
     }
 
     @RabbitListener(queues = MessagingTopology.Q_COMPENSATION)
@@ -59,21 +68,30 @@ public class CompensationWorker {
 
     void handle(EventEnvelope envelope) {
         UUID orderId = envelope.aggregateId();
-        tx.run(() -> {
-            if (!idempotency.firstTime(CONSUMER, envelope.eventId())) {
-                log.info("Duplicate delivery of {} – already compensated", envelope.eventId());
-                return;
-            }
-            int released = 0;
+
+        // 1. stock back
+        int released = tx.execute(() -> {
+            int n = 0;
             for (Reservation r : reservations.findByOrderIdAndStatus(orderId, Reservation.Status.RESERVED)) {
                 if (reservations.changeStatus(r.getId(), Reservation.Status.RESERVED,
                         Reservation.Status.RELEASED, Instant.now()) == 1) {
                     inventory.release(r.getWarehouseId(), r.getProductId(), r.getQuantity(), orderId,
                             "compensation: " + envelope.eventType(), ACTOR);
-                    released++;
+                    n++;
                 }
             }
-            log.info("Compensated order {} after {}: released {} reservation(s)", orderId, envelope.eventType(), released);
+            return n;
         });
+
+        // 2. money back
+        Payment confirmed = tx.execute(() -> payments.findByOrderId(orderId)
+                .filter(p -> p.getStatus() == Payment.Status.CONFIRMED).orElse(null));
+        boolean refunded = false;
+        if (confirmed != null) {
+            gateway.refund(confirmed.getId(), confirmed.getProviderPaymentId(), confirmed.getAmount()); // may throw -> retry
+            refunded = tx.execute(() -> paymentService.markRefunded(confirmed.getId()));
+        }
+        log.info("Compensated order {} after {}: released {} reservation(s){}", orderId, envelope.eventType(),
+                released, refunded ? ", payment refunded" : "");
     }
 }

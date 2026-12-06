@@ -46,4 +46,23 @@ public final class OrderEvents {
     /** Order was cancelled (by a user, or because the reservation expired). Triggers compensation. */
     public record OrderCancelledV1(UUID orderId, OrderStatus previousStatus, String reason) {
     }
+
+    public record PaymentConfirmedV1(UUID orderId, UUID paymentId, String providerPaymentId, BigDecimal amount) {
+    }
+
+    public record PaymentRefundRequestedV1(UUID orderId, UUID paymentId, String reason) {
+    }
+
+    /** Payment done – the warehouse(s) can pick and pack. */
+    public record OrderProcessingV1(UUID orderId) {
+    }
+
+    public record ShipmentCreatedV1(UUID orderId, UUID shipmentId, UUID warehouseId, String trackingNumber) {
+    }
+
+    public record OrderShippedV1(UUID orderId, List<String> trackingNumbers) {
+    }
+
+    public record OrderDeliveredV1(UUID orderId) {
+    }
 }

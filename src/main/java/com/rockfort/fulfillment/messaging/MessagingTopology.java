@@ -23,7 +23,8 @@ import java.util.Map;
  *   InventoryReserved            -> fulfillment.payment
  *   PaymentConfirmed             -> fulfillment.order-processing
  *   OrderProcessing              -> fulfillment.shipment
- *   OrderCancelled / OrderFailed -> fulfillment.compensation   (undo reservations, refund)
+ *   OrderCancelled / OrderFailed /
+ *   PaymentRefundRequested       -> fulfillment.compensation   (undo reservations, refund)
  *   # (every event)              -> fulfillment.notification
  *
  * For every work queue Q:
@@ -51,7 +52,8 @@ public class MessagingTopology {
             Q_PAYMENT, List.of(EventTypes.INVENTORY_RESERVED),
             Q_ORDER_PROCESSING, List.of(EventTypes.PAYMENT_CONFIRMED),
             Q_SHIPMENT, List.of(EventTypes.ORDER_PROCESSING),
-            Q_COMPENSATION, List.of(EventTypes.ORDER_CANCELLED, EventTypes.ORDER_FAILED),
+            Q_COMPENSATION, List.of(EventTypes.ORDER_CANCELLED, EventTypes.ORDER_FAILED,
+                    EventTypes.PAYMENT_REFUND_REQUESTED),
             Q_NOTIFICATION, List.of("#"));
 
     public static String retryQueue(String queue, int tier) {

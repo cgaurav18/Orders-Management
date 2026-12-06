@@ -180,7 +180,7 @@ public class OrderIngestionService {
     private OrderResponse toResponse(Order order) {
         var hist = history.findByOrderIdOrderByCreatedAt(order.getId()).stream()
                 .map(StatusHistoryResponse::from).toList();
-        return OrderResponse.from(order, List.of(), hist);
+        return OrderResponse.from(order, List.of(), null, List.of(), hist);
     }
 
     /** API clients always use the channel bound to their key; humans must name one. */
