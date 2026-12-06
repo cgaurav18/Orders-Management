@@ -47,6 +47,7 @@ spring:
     port: ${RABBITMQ_PORT:5672}
     username: ${RABBITMQ_USER:fulfillment}
     password: ${RABBITMQ_PASSWORD:}
+    connection-timeout: 3s          # fail fast when the broker is down (default waits much longer)
     publisher-confirm-type: correlated
     publisher-returns: true
     listener:
@@ -97,6 +98,14 @@ springdoc:
 
 app:
   role: ${APP_ROLE:api}
+  outbox:
+    poll-interval: ${OUTBOX_POLL_INTERVAL:500ms}
+    batch-size: ${OUTBOX_BATCH_SIZE:100}
+  messaging:
+    retry:
+      max-attempts: ${RETRY_MAX_ATTEMPTS:4}      # 1 try + 3 retries
+      initial-delay: ${RETRY_INITIAL_DELAY:2s}   # 2s, 8s, 32s
+      multiplier: ${RETRY_MULTIPLIER:4}
   security:
     jwt-secret: ${JWT_SECRET}          # >= 32 bytes, startup fails otherwise
     jwt-ttl: ${JWT_TTL:60m}

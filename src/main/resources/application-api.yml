@@ -1,3 +1,15 @@
 # API role: HTTP API, webhook receivers, outbox relay and (leader-locked) schedulers.
+#
+# Readiness deliberately does NOT include RabbitMQ: thanks to the transactional outbox the
+# API can keep accepting orders while the broker is down – events wait in the outbox table
+# and are published when it comes back. Taking the API out of the load balancer because
+# of a broker outage would turn a background delay into a customer-facing outage.
+management:
+  endpoint:
+    health:
+      group:
+        readiness:
+          include: readinessState,db,redis
+
 app:
   role: api
