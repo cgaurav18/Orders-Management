@@ -21,6 +21,8 @@ spring:
     user: ${DB_OWNER_USER:fulfillment_owner}
     password: ${DB_OWNER_PASSWORD:}
     enabled: ${FLYWAY_ENABLED:true}
+    placeholders:
+      appUser: ${DB_APP_USER:fulfillment_app}
   jpa:
     open-in-view: false
     hibernate:
