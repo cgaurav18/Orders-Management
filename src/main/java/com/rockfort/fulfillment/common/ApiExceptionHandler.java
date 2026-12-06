@@ -37,11 +37,18 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "You do not have permission for this action");
     }
 
-    /** A unique/foreign-key/check constraint fired – usually a duplicate. */
+    /**
+     * A database constraint fired. UNIQUE = a duplicate (409). Anything else (NOT NULL, CHECK, FK)
+     * means validation missed something – logged as an error so it gets fixed, not hidden.
+     */
     @ExceptionHandler(DataIntegrityViolationException.class)
     ProblemDetail handleIntegrity(DataIntegrityViolationException ex) {
-        log.warn("Constraint violation: {}", ex.getMostSpecificCause().getMessage());
-        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "Request conflicts with existing data");
+        if (DbErrors.isUniqueViolation(ex)) {
+            log.warn("Unique constraint violation: {}", ex.getMostSpecificCause().getMessage());
+            return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "Request conflicts with existing data");
+        }
+        log.error("Data constraint violation", ex);
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY, "Request violates a data constraint");
     }
 
     @ExceptionHandler(Exception.class)
